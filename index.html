@@ -3,37 +3,80 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Factory Grid MVP</title>
+  <title>Factory Grid — Mini-Sim</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="app">
-    <header class="hud">
-      <div class="stats-row">
-        <div class="stat">Crediti: <strong id="creditsDisplay">$80</strong></div>
-        <div class="stat">Consegnati: <strong id="deliveredDisplay">0</strong></div>
-        <div class="stat">Obiettivo: <strong id="goalDisplay">Traguardo 1: $150</strong></div>
-        <div class="actions">
-          <button id="pauseBtn" type="button">Pausa</button>
-          <button id="resetBtn" type="button">Reset</button>
+    <section class="panel hud" aria-label="Stato della fabbrica">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Crediti</span>
+          <strong class="stat-value accent-gold" id="creditsDisplay">$80</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Consegnati</span>
+          <strong class="stat-value accent-sky" id="deliveredDisplay">0</strong>
+        </div>
+        <div class="stat-card goal-card">
+          <div class="goal-top">
+            <span class="stat-label">Traguardo</span>
+            <strong class="goal-text" id="goalDisplay">Traguardo 1 · $150</strong>
+          </div>
+          <div class="goal-track" aria-hidden="true">
+            <div class="goal-fill" id="goalProgressBar"></div>
+          </div>
         </div>
       </div>
 
-      <div class="toolbar" role="toolbar" aria-label="Strumenti di costruzione">
-        <button class="tool-btn active" data-tool="extractor" type="button">[1] Estrattore $15</button>
-        <button class="tool-btn" data-tool="conveyor" type="button">[2] Nastro $2</button>
-        <button class="tool-btn" data-tool="furnace" type="button">[3] Fornace $25</button>
-        <button class="tool-btn" data-tool="assembler" type="button">[4] Assemblatore $45</button>
-        <button id="rotateBtn" type="button">[R] <span id="dirBtnLabel">→</span></button>
-        <button id="demolishModeBtn" type="button">Demolisci: OFF</button>
+      <div class="top-actions">
+        <button id="pauseBtn" class="ghost-btn" type="button">Pausa</button>
+        <button id="resetBtn" class="ghost-btn" type="button">Reset</button>
       </div>
-    </header>
+    </section>
 
     <div class="canvas-wrap" id="canvasWrap">
       <canvas id="gameCanvas" width="768" height="768"></canvas>
     </div>
 
-    <p class="controls">[1-4] Strumento · [R] Ruota · [Click/Trascina Sx o Dito] Piazza · [Click/Trascina Dx o Demolisci] Rimuovi</p>
+    <section class="panel dock" aria-label="Strumenti di costruzione">
+      <div class="tools-row" role="toolbar" aria-label="Seleziona macchinario">
+        <button class="tool-btn active" data-tool="extractor" type="button">
+          <span class="tool-dot dot-ore"></span>
+          <span class="tool-name">Estrattore</span>
+          <span class="tool-meta">$15 · [1]</span>
+        </button>
+        <button class="tool-btn" data-tool="conveyor" type="button">
+          <span class="tool-dot dot-belt"></span>
+          <span class="tool-name">Nastro</span>
+          <span class="tool-meta">$2 · [2]</span>
+        </button>
+        <button class="tool-btn" data-tool="furnace" type="button">
+          <span class="tool-dot dot-furnace"></span>
+          <span class="tool-name">Fornace</span>
+          <span class="tool-meta">$25 · [3]</span>
+        </button>
+        <button class="tool-btn" data-tool="assembler" type="button">
+          <span class="tool-dot dot-assembler"></span>
+          <span class="tool-name">Assemblatore</span>
+          <span class="tool-meta">$45 · [4]</span>
+        </button>
+      </div>
+
+      <div class="mode-row">
+        <button id="rotateBtn" class="action-btn" type="button">
+          Ruota <strong id="dirBtnLabel">→</strong> <span class="key-hint">[R]</span>
+        </button>
+        <button id="demolishModeBtn" class="action-btn" type="button">
+          Demolisci: <strong>OFF</strong> <span class="key-hint">[X]</span>
+        </button>
+      </div>
+    </section>
+
+    <footer class="help-bar">
+      <span><strong>Filiera:</strong> Minerale ($2) → Fornace → Lingotto ($8) → Assemblatore → Ingranaggio ($22)</span>
+      <span><strong>Comandi:</strong> Trascina per posare · Tasto destro o Demolisci per rimuovere</span>
+    </footer>
   </main>
   <script src="game.js"></script>
 </body>

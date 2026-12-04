@@ -5,6 +5,7 @@ const canvasWrap = document.getElementById("canvasWrap");
 const creditsDisplay = document.getElementById("creditsDisplay");
 const deliveredDisplay = document.getElementById("deliveredDisplay");
 const goalDisplay = document.getElementById("goalDisplay");
+const goalProgressBar = document.getElementById("goalProgressBar");
 const pauseBtn = document.getElementById("pauseBtn");
 const resetBtn = document.getElementById("resetBtn");
 const rotateBtn = document.getElementById("rotateBtn");
@@ -33,19 +34,39 @@ let isRightDragging = false;
 let activeTouchId = null;
 
 const MILESTONES = [
-  { label: "Traguardo 1: $150", check: () => credits >= 150 },
-  { label: "Traguardo 2: 15 consegnati", check: () => deliveredCount >= 15 },
-  { label: "Traguardo 3: $400", check: () => credits >= 400 },
-  { label: "Traguardo 4: 50 consegnati", check: () => deliveredCount >= 50 },
-  { label: "Fabbrica al top!", check: () => false }
+  {
+    label: "Traguardo 1 · $150",
+    progress: () => Math.min(1, Math.max(0, (credits - INITIAL_CREDITS) / (150 - INITIAL_CREDITS))),
+    done: () => credits >= 150
+  },
+  {
+    label: "Traguardo 2 · 15 pezzi",
+    progress: () => Math.min(1, Math.max(0, deliveredCount / 15)),
+    done: () => deliveredCount >= 15
+  },
+  {
+    label: "Traguardo 3 · $400",
+    progress: () => Math.min(1, Math.max(0, credits / 400)),
+    done: () => credits >= 400
+  },
+  {
+    label: "Traguardo 4 · 50 pezzi",
+    progress: () => Math.min(1, Math.max(0, deliveredCount / 50)),
+    done: () => deliveredCount >= 50
+  },
+  {
+    label: "Fabbrica al top!",
+    progress: () => 1,
+    done: () => false
+  }
 ];
 let currentMilestoneIndex = 0;
 
 const MACHINES = {
-  extractor: { key: "1", name: "Estrattore", cost: 15, color: "#d97706", accent: "#fde68a", workTicks: 2 },
-  conveyor:  { key: "2", name: "Nastro", cost: 2, color: "#334155", accent: "#94a3b8", workTicks: 1 },
-  furnace:   { key: "3", name: "Fornace", cost: 25, color: "#dc2626", accent: "#fdba74", workTicks: 2 },
-  assembler: { key: "4", name: "Assemblatore", cost: 45, color: "#7e22ce", accent: "#e9d5ff", workTicks: 2 }
+  extractor: { key: "1", name: "Estrattore", badge: "EXT", cost: 15, color: "#d97706", accent: "#fde68a", workTicks: 2 },
+  conveyor:  { key: "2", name: "Nastro", badge: "BELT", cost: 2, color: "#334155", accent: "#94a3b8", workTicks: 1 },
+  furnace:   { key: "3", name: "Fornace", badge: "FRN", cost: 25, color: "#dc2626", accent: "#fdba74", workTicks: 2 },
+  assembler: { key: "4", name: "Assemblatore", badge: "ASM", cost: 45, color: "#7e22ce", accent: "#e9d5ff", workTicks: 2 }
 };
 
 const ITEMS = {
@@ -94,23 +115,29 @@ function createEmptyGrid() {
 let grid = createEmptyGrid();
 
 function resizeCanvasToFit() {
-  const isLandscapeCompact = window.matchMedia("(max-height: 620px) and (orientation: landscape)").matches;
+  const isLandscapeCompact = window.matchMedia("(max-height: 640px) and (orientation: landscape)").matches;
+  const isPortraitPhone = window.matchMedia("(max-width: 600px)").matches;
   const wrapWidth = canvasWrap ? canvasWrap.clientWidth : window.innerWidth - 16;
   const maxW = Math.min(768, wrapWidth);
-  const maxH = isLandscapeCompact
-    ? window.innerHeight - 16
-    : window.innerHeight - 185;
 
-  const targetSize = Math.max(240, Math.floor(Math.min(maxW, maxH)));
-  const alignedSize = Math.floor(targetSize / GRID_SIZE) * GRID_SIZE;
-  canvasSize = Math.max(240, alignedSize);
+  let reservedVertical = 240;
+  if (isLandscapeCompact) {
+    reservedVertical = 12;
+  } else if (isPortraitPhone) {
+    reservedVertical = 285;
+  }
+
+  const maxH = window.innerHeight - reservedVertical;
+  const targetSize = Math.max(228, Math.floor(Math.min(maxW, maxH)));
+  const alignedSize = Math.max(228, Math.floor(targetSize / GRID_SIZE) * GRID_SIZE);
+  canvasSize = alignedSize;
   TILE_SIZE = canvasSize / GRID_SIZE;
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.style.width = canvasSize + "px";
   canvas.style.height = canvasSize + "px";
-  canvas.width = canvasSize * dpr;
-  canvas.height = canvasSize * dpr;
+  canvas.width = Math.round(canvasSize * dpr);
+  canvas.height = Math.round(canvasSize * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
@@ -154,7 +181,7 @@ function hasOutgoingConnection(col, row, dirIndex) {
 function checkMilestones() {
   while (
     currentMilestoneIndex < MILESTONES.length - 1 &&
-    MILESTONES[currentMilestoneIndex].check()
+    MILESTONES[currentMilestoneIndex].done()
   ) {
     currentMilestoneIndex += 1;
   }
@@ -162,19 +189,28 @@ function checkMilestones() {
 
 function updateHUD() {
   checkMilestones();
+  const milestone = MILESTONES[currentMilestoneIndex];
+
   if (creditsDisplay) creditsDisplay.textContent = "$" + credits;
   if (deliveredDisplay) deliveredDisplay.textContent = String(deliveredCount);
-  if (goalDisplay) goalDisplay.textContent = MILESTONES[currentMilestoneIndex].label;
+  if (goalDisplay) goalDisplay.textContent = milestone.label;
+  if (goalProgressBar) {
+    goalProgressBar.style.width = Math.round(milestone.progress() * 100) + "%";
+  }
   if (pauseBtn) pauseBtn.textContent = isPaused ? "Riprendi" : "Pausa";
   if (dirBtnLabel) dirBtnLabel.textContent = DIRECTIONS[currentDirIndex].symbol;
 
   for (const btn of toolButtons) {
+    const cost = MACHINES[btn.dataset.tool].cost;
     const isSelected = !demolishMode && btn.dataset.tool === selectedTool;
     btn.classList.toggle("active", isSelected);
+    btn.classList.toggle("insufficient", credits < cost && !isSelected);
   }
 
   if (demolishModeBtn) {
-    demolishModeBtn.textContent = demolishMode ? "Demolisci: ON" : "Demolisci: OFF";
+    demolishModeBtn.innerHTML = demolishMode
+      ? `Demolisci: <strong>ON</strong> <span class="key-hint">[X]</span>`
+      : `Demolisci: <strong>OFF</strong> <span class="key-hint">[X]</span>`;
     demolishModeBtn.classList.toggle("demolish-active", demolishMode);
   }
 }
@@ -343,25 +379,25 @@ function drawOreDeposit(x, y) {
   const s = TILE_SIZE / 64;
   ctx.save();
 
-  ctx.fillStyle = "#1f2633";
+  ctx.fillStyle = "#1c2331";
   ctx.beginPath();
-  ctx.roundRect(x + 4 * s, y + 4 * s, TILE_SIZE - 8 * s, TILE_SIZE - 8 * s, 10 * s);
+  ctx.roundRect(x + 3 * s, y + 3 * s, TILE_SIZE - 6 * s, TILE_SIZE - 6 * s, 10 * s);
   ctx.fill();
 
-  ctx.strokeStyle = "#4b5563";
+  ctx.strokeStyle = "rgba(245, 158, 11, 0.42)";
   ctx.lineWidth = Math.max(1, 1.5 * s);
   ctx.stroke();
 
-  ctx.fillStyle = "#151a24";
+  ctx.fillStyle = "#121722";
   ctx.beginPath();
-  ctx.roundRect(x + 8 * s, y + 10 * s, TILE_SIZE - 16 * s, TILE_SIZE - 16 * s, 8 * s);
+  ctx.roundRect(x + 7 * s, y + 9 * s, TILE_SIZE - 14 * s, TILE_SIZE - 14 * s, 8 * s);
   ctx.fill();
 
-  ctx.strokeStyle = "rgba(245, 158, 11, 0.35)";
-  ctx.lineWidth = Math.max(1.5, 3 * s);
+  ctx.strokeStyle = "rgba(245, 158, 11, 0.28)";
+  ctx.lineWidth = Math.max(1.4, 2.6 * s);
   ctx.beginPath();
-  ctx.moveTo(x + 12 * s, y + 46 * s);
-  ctx.lineTo(x + 48 * s, y + 16 * s);
+  ctx.moveTo(x + 11 * s, y + 46 * s);
+  ctx.lineTo(x + 49 * s, y + 15 * s);
   ctx.stroke();
 
   const nuggets = [
@@ -376,7 +412,7 @@ function drawOreDeposit(x, y) {
     ctx.rotate(n.rot);
 
     ctx.fillStyle = "#b45309";
-    ctx.strokeStyle = "#0f172a";
+    ctx.strokeStyle = "#090d16";
     ctx.lineWidth = Math.max(1, 1.6 * s);
     ctx.beginPath();
     ctx.moveTo(-r, -r * 0.4);
@@ -405,6 +441,13 @@ function drawOreDeposit(x, y) {
     ctx.restore();
   }
 
+  if (TILE_SIZE >= 44) {
+    ctx.font = `700 ${Math.max(8, Math.round(8.5 * s))}px system-ui, sans-serif`;
+    ctx.fillStyle = "rgba(253, 230, 138, 0.72)";
+    ctx.textAlign = "left";
+    ctx.fillText("CAVA", x + 7 * s, y + 13 * s);
+  }
+
   ctx.restore();
 }
 
@@ -412,45 +455,52 @@ function drawHubTile(x, y, col, row) {
   const s = TILE_SIZE / 64;
   ctx.save();
 
-  ctx.fillStyle = "#172554";
+  ctx.fillStyle = "#13214a";
   ctx.fillRect(x + 2 * s, y + 2 * s, TILE_SIZE - 4 * s, TILE_SIZE - 4 * s);
 
-  const glowAlpha = 0.25 + hubPulse * 0.45;
+  const glowAlpha = 0.22 + hubPulse * 0.48;
   ctx.fillStyle = "#1d4ed8";
-  ctx.fillRect(x + 7 * s, y + 7 * s, TILE_SIZE - 14 * s, TILE_SIZE - 14 * s);
+  ctx.fillRect(x + 6 * s, y + 6 * s, TILE_SIZE - 12 * s, TILE_SIZE - 12 * s);
 
   ctx.fillStyle = `rgba(56, 189, 248, ${glowAlpha.toFixed(2)})`;
-  ctx.fillRect(x + 10 * s, y + 10 * s, TILE_SIZE - 20 * s, TILE_SIZE - 20 * s);
+  ctx.fillRect(x + 9 * s, y + 9 * s, TILE_SIZE - 18 * s, TILE_SIZE - 18 * s);
 
-  ctx.strokeStyle = "#7dd3fc";
-  ctx.lineWidth = Math.max(1, 1.5 * s);
-  ctx.strokeRect(x + 7 * s, y + 7 * s, TILE_SIZE - 14 * s, TILE_SIZE - 14 * s);
+  ctx.strokeStyle = "rgba(125, 211, 252, 0.75)";
+  ctx.lineWidth = Math.max(1, 1.4 * s);
+  ctx.strokeRect(x + 6 * s, y + 6 * s, TILE_SIZE - 12 * s, TILE_SIZE - 12 * s);
 
   const cx = x + TILE_SIZE / 2;
-  const cy = y + TILE_SIZE / 2;
+  const cy = y + TILE_SIZE / 2 + 2 * s;
 
-  ctx.strokeStyle = "#e0f2fe";
+  ctx.strokeStyle = "#f0f9ff";
   ctx.lineWidth = Math.max(1.5, 2.2 * s);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
   ctx.beginPath();
-  ctx.moveTo(cx, cy - 10 * s);
+  ctx.moveTo(cx, cy - 11 * s);
+  ctx.lineTo(cx, cy + 3 * s);
+  ctx.moveTo(cx - 6 * s, cy - 2 * s);
   ctx.lineTo(cx, cy + 4 * s);
-  ctx.moveTo(cx - 6 * s, cy - 1 * s);
-  ctx.lineTo(cx, cy + 5 * s);
-  ctx.lineTo(cx + 6 * s, cy - 1 * s);
+  ctx.lineTo(cx + 6 * s, cy - 2 * s);
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(cx - 10 * s, cy + 7 * s);
-  ctx.lineTo(cx - 10 * s, cy + 12 * s);
-  ctx.lineTo(cx + 10 * s, cy + 12 * s);
-  ctx.lineTo(cx + 10 * s, cy + 7 * s);
+  ctx.moveTo(cx - 10 * s, cy + 6 * s);
+  ctx.lineTo(cx - 10 * s, cy + 11 * s);
+  ctx.lineTo(cx + 10 * s, cy + 11 * s);
+  ctx.lineTo(cx + 10 * s, cy + 6 * s);
   ctx.stroke();
 
+  if (row === 5 && col === 5 && TILE_SIZE >= 44) {
+    ctx.font = `700 ${Math.max(8, Math.round(8.5 * s))}px system-ui, sans-serif`;
+    ctx.fillStyle = "#e0f2fe";
+    ctx.textAlign = "left";
+    ctx.fillText("HUB", x + 9 * s, y + 16 * s);
+  }
+
   ctx.strokeStyle = "#bae6fd";
-  ctx.lineWidth = Math.max(1.2, 2 * s);
+  ctx.lineWidth = Math.max(1.4, 2.2 * s);
   const isTop = row === 5;
   const isBottom = row === 6;
   const isLeft = col === 5;
@@ -522,7 +572,7 @@ function drawCurveBelt(cx, cy, fromSide, toSide) {
   ctx.save();
   ctx.lineCap = "butt";
 
-  ctx.strokeStyle = "#1e293b";
+  ctx.strokeStyle = "#1a2230";
   ctx.lineWidth = 30 * s;
   ctx.beginPath();
   ctx.arc(arc.pivotX, arc.pivotY, arc.radius, arc.startAngle, arc.endAngle, arc.anticlockwise);
@@ -556,7 +606,7 @@ function drawStraightArm(cx, cy, edgeDir) {
   ctx.translate(cx, cy);
   ctx.rotate(dir.angle);
 
-  ctx.fillStyle = "#293548";
+  ctx.fillStyle = "#263244";
   ctx.fillRect(0, -beltW / 2, half, beltW);
 
   ctx.fillStyle = "#64748b";
@@ -642,17 +692,21 @@ function drawMachineProgressBar(x, y, machine) {
 
   if (ratio <= 0) return;
 
-  const barX = x + 12 * s;
+  const barX = x + 11 * s;
   const barY = y + TILE_SIZE - 13 * s;
-  const barW = TILE_SIZE - 24 * s;
+  const barW = TILE_SIZE - 22 * s;
   const barH = 5 * s;
 
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-  ctx.fillRect(barX, barY, barW, barH);
+  ctx.fillStyle = "rgba(9, 13, 22, 0.9)";
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, barH, 2.5 * s);
+  ctx.fill();
 
   ctx.fillStyle = machine.outputItem ? "#34d399" : "#fbbf24";
-  ctx.fillRect(barX + 1 * s, barY + 1 * s, (barW - 2 * s) * ratio, barH - 2 * s);
+  ctx.beginPath();
+  ctx.roundRect(barX + 1 * s, barY + 1 * s, Math.max(0, (barW - 2 * s) * ratio), Math.max(0, barH - 2 * s), 2 * s);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -669,7 +723,7 @@ function drawMachine(x, y, col, row, machine) {
 
   const incomingSides = getIncomingSides(col, row);
   for (const side of incomingSides) {
-    drawConnectorLink(cx, cy, side, "#293548");
+    drawConnectorLink(cx, cy, side, "#263244");
   }
 
   if (hasOutgoingConnection(col, row, machine.dir)) {
@@ -677,30 +731,49 @@ function drawMachine(x, y, col, row, machine) {
   }
 
   ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.4)";
+  ctx.shadowBlur = 8 * s;
+  ctx.shadowOffsetY = 3 * s;
+
   ctx.fillStyle = info.color;
   ctx.beginPath();
-  ctx.roundRect(x + 8 * s, y + 8 * s, TILE_SIZE - 16 * s, TILE_SIZE - 16 * s, 8 * s);
+  ctx.roundRect(x + 7 * s, y + 7 * s, TILE_SIZE - 14 * s, TILE_SIZE - 14 * s, 9 * s);
   ctx.fill();
+  ctx.restore();
 
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = Math.max(1.2, 2 * s);
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.lineWidth = Math.max(1, 1.4 * s);
+  ctx.beginPath();
+  ctx.roundRect(x + 7 * s, y + 7 * s, TILE_SIZE - 14 * s, TILE_SIZE - 14 * s, 9 * s);
   ctx.stroke();
 
   if (machine.type === "extractor") {
     ctx.strokeStyle = info.accent;
     ctx.lineWidth = Math.max(1.2, 2 * s);
     ctx.beginPath();
-    ctx.arc(cx, cy, 10 * s, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 9.5 * s, 0, Math.PI * 2);
     ctx.stroke();
   } else if (machine.type === "furnace") {
-    ctx.fillStyle = "#450a0a";
-    ctx.fillRect(x + 17 * s, y + 18 * s, TILE_SIZE - 34 * s, TILE_SIZE - 36 * s);
+    ctx.fillStyle = "rgba(69, 10, 10, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(x + 16 * s, y + 17 * s, TILE_SIZE - 32 * s, TILE_SIZE - 34 * s, 5 * s);
+    ctx.fill();
     ctx.fillStyle = "#fb923c";
-    ctx.fillRect(x + 21 * s, y + 23 * s, TILE_SIZE - 42 * s, 5 * s);
+    ctx.fillRect(x + 21 * s, y + 23 * s, TILE_SIZE - 42 * s, 4.5 * s);
   } else if (machine.type === "assembler") {
     ctx.strokeStyle = info.accent;
-    ctx.lineWidth = Math.max(1.5, 2.5 * s);
-    ctx.strokeRect(x + 16 * s, y + 15 * s, TILE_SIZE - 32 * s, TILE_SIZE - 30 * s);
+    ctx.lineWidth = Math.max(1.4, 2.2 * s);
+    ctx.beginPath();
+    ctx.roundRect(x + 15 * s, y + 15 * s, TILE_SIZE - 30 * s, TILE_SIZE - 30 * s, 5 * s);
+    ctx.stroke();
+  }
+
+  if (TILE_SIZE >= 46) {
+    ctx.font = `700 ${Math.max(7.5, Math.round(7.5 * s))}px system-ui, sans-serif`;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+    ctx.textAlign = "center";
+    ctx.fillText(info.badge, cx, y + 15 * s);
   }
 
   ctx.translate(cx, cy);
@@ -708,9 +781,9 @@ function drawMachine(x, y, col, row, machine) {
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
   ctx.moveTo(16 * s, 0);
-  ctx.lineTo(6 * s, -6 * s);
-  ctx.lineTo(8 * s, 0);
-  ctx.lineTo(6 * s, 6 * s);
+  ctx.lineTo(6.5 * s, -5.5 * s);
+  ctx.lineTo(8.5 * s, 0);
+  ctx.lineTo(6.5 * s, 5.5 * s);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -734,20 +807,20 @@ function drawItemAt(cx, cy, itemType, scale = 1) {
   } else if (itemType === "ingot") {
     ctx.fillStyle = info.color;
     ctx.beginPath();
-    ctx.roundRect(-9, -6, 18, 12, 3);
+    ctx.roundRect(-9, -6, 18, 12, 3.5);
     ctx.fill();
   } else if (itemType === "gear") {
     ctx.fillStyle = info.color;
     ctx.beginPath();
     ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#090d16";
     ctx.beginPath();
     ctx.arc(0, 0, 3, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.strokeStyle = "#0f172a";
+  ctx.strokeStyle = "#090d16";
   ctx.lineWidth = 1.8;
   ctx.stroke();
 
@@ -825,7 +898,7 @@ function drawPreviewArrow(x, y, dirIndex) {
   ctx.translate(cx, cy);
   ctx.rotate(DIRECTIONS[dirIndex].angle);
 
-  ctx.fillStyle = demolishMode ? "rgba(248, 113, 113, 0.9)" : "rgba(56, 189, 248, 0.9)";
+  ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
   ctx.beginPath();
   ctx.moveTo(18 * s, 0);
   ctx.lineTo(6 * s, -8 * s);
@@ -841,15 +914,15 @@ function drawPopups() {
   for (const p of floatingPopups) {
     const ratio = Math.min(1, p.age / p.maxAge);
     const alpha = 1 - ratio;
-    const py = p.y - ratio * 22 * s;
+    const py = p.y - ratio * 24 * s;
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.font = `bold ${Math.max(11, Math.round(13 * s))}px system-ui, sans-serif`;
+    ctx.font = `800 ${Math.max(11, Math.round(13.5 * s))}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.fillStyle = "#34d399";
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#090d16";
+    ctx.lineWidth = Math.max(2, 3.2 * s);
     ctx.strokeText(p.text, p.x, py);
     ctx.fillText(p.text, p.x, py);
     ctx.restore();
@@ -864,10 +937,10 @@ function draw() {
       const x = col * TILE_SIZE;
       const y = row * TILE_SIZE;
 
-      ctx.fillStyle = (row + col) % 2 === 0 ? "#181d26" : "#141820";
+      ctx.fillStyle = (row + col) % 2 === 0 ? "#161c28" : "#121722";
       ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
 
-      ctx.strokeStyle = "#262e3d";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
       ctx.lineWidth = 1;
       ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
     }
@@ -925,10 +998,29 @@ function draw() {
   if (hoverTile) {
     const hx = hoverTile.col * TILE_SIZE;
     const hy = hoverTile.row * TILE_SIZE;
-    ctx.strokeStyle = demolishMode ? "#f87171" : "#38bdf8";
+    const cell = grid[hoverTile.row][hoverTile.col];
+    const machineInfo = MACHINES[selectedTool];
+
+    let canBuildHere = cell.terrain !== "hub" && cell.machine === null && credits >= machineInfo.cost;
+    if (selectedTool === "extractor" && cell.terrain !== "ore") canBuildHere = false;
+    if (selectedTool !== "extractor" && selectedTool !== "conveyor" && cell.terrain === "ore") canBuildHere = false;
+
+    const strokeColor = demolishMode
+      ? "#f87171"
+      : (canBuildHere ? "#38bdf8" : "rgba(248, 113, 113, 0.65)");
+
+    ctx.save();
+    ctx.fillStyle = demolishMode
+      ? "rgba(248, 113, 113, 0.12)"
+      : (canBuildHere ? "rgba(56, 189, 248, 0.10)" : "rgba(248, 113, 113, 0.08)");
+    ctx.fillRect(hx + 1, hy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+
+    ctx.strokeStyle = strokeColor;
     ctx.lineWidth = 2;
     ctx.strokeRect(hx + 2, hy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-    if (!grid[hoverTile.row][hoverTile.col].machine && !demolishMode) {
+    ctx.restore();
+
+    if (!cell.machine && !demolishMode && canBuildHere) {
       drawPreviewArrow(hx, hy, currentDirIndex);
     }
   }
