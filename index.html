@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Factory Grid MVP</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="hud">
+      <div class="stats-row">
+        <div class="stat">Crediti: <strong id="creditsDisplay">$80</strong></div>
+        <div class="stat">Consegnati: <strong id="deliveredDisplay">0</strong></div>
+        <div class="stat">Obiettivo: <strong id="goalDisplay">Traguardo 1: $150</strong></div>
+        <div class="actions">
+          <button id="pauseBtn" type="button">Pausa</button>
+          <button id="resetBtn" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="Strumenti di costruzione">
+        <button class="tool-btn active" data-tool="extractor" type="button">[1] Estrattore $15</button>
+        <button class="tool-btn" data-tool="conveyor" type="button">[2] Nastro $2</button>
+        <button class="tool-btn" data-tool="furnace" type="button">[3] Fornace $25</button>
+        <button class="tool-btn" data-tool="assembler" type="button">[4] Assemblatore $45</button>
+        <button id="rotateBtn" type="button">[R] <span id="dirBtnLabel">→</span></button>
+        <button id="demolishModeBtn" type="button">Demolisci: OFF</button>
+      </div>
+    </header>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="gameCanvas" width="768" height="768"></canvas>
+    </div>
+
+    <p class="controls">[1-4] Strumento · [R] Ruota · [Click/Trascina Sx o Dito] Piazza · [Click/Trascina Dx o Demolisci] Rimuovi</p>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
