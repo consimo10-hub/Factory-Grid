@@ -11,7 +11,8 @@ const resetBtn = document.getElementById("resetBtn");
 const rotateBtn = document.getElementById("rotateBtn");
 const dirBtnLabel = document.getElementById("dirBtnLabel");
 const demolishModeBtn = document.getElementById("demolishModeBtn");
-const toolButtons = Array.from(document.querySelectorAll(".tool-btn"));
+const demolishStateLabel = document.getElementById("demolishStateLabel");
+const toolButtons = Array.from(document.querySelectorAll(".dock-tool"));
 
 const GRID_SIZE = 12;
 let canvasSize = 768;
@@ -115,21 +116,12 @@ function createEmptyGrid() {
 let grid = createEmptyGrid();
 
 function resizeCanvasToFit() {
-  const isLandscapeCompact = window.matchMedia("(max-height: 640px) and (orientation: landscape)").matches;
-  const isPortraitPhone = window.matchMedia("(max-width: 600px)").matches;
-  const wrapWidth = canvasWrap ? canvasWrap.clientWidth : window.innerWidth - 16;
-  const maxW = Math.min(768, wrapWidth);
+  const wrapRect = canvasWrap ? canvasWrap.getBoundingClientRect() : null;
+  const availW = wrapRect && wrapRect.width > 0 ? wrapRect.width - 4 : window.innerWidth - 16;
+  const availH = wrapRect && wrapRect.height > 0 ? wrapRect.height - 4 : window.innerHeight - 150;
 
-  let reservedVertical = 240;
-  if (isLandscapeCompact) {
-    reservedVertical = 12;
-  } else if (isPortraitPhone) {
-    reservedVertical = 285;
-  }
-
-  const maxH = window.innerHeight - reservedVertical;
-  const targetSize = Math.max(228, Math.floor(Math.min(maxW, maxH)));
-  const alignedSize = Math.max(228, Math.floor(targetSize / GRID_SIZE) * GRID_SIZE);
+  const targetSize = Math.max(216, Math.floor(Math.min(availW, availH)));
+  const alignedSize = Math.max(216, Math.floor(targetSize / GRID_SIZE) * GRID_SIZE);
   canvasSize = alignedSize;
   TILE_SIZE = canvasSize / GRID_SIZE;
 
@@ -201,16 +193,14 @@ function updateHUD() {
   if (dirBtnLabel) dirBtnLabel.textContent = DIRECTIONS[currentDirIndex].symbol;
 
   for (const btn of toolButtons) {
-    const cost = MACHINES[btn.dataset.tool].cost;
     const isSelected = !demolishMode && btn.dataset.tool === selectedTool;
     btn.classList.toggle("active", isSelected);
-    btn.classList.toggle("insufficient", credits < cost && !isSelected);
   }
 
+  if (demolishStateLabel) {
+    demolishStateLabel.textContent = demolishMode ? "ON" : "OFF";
+  }
   if (demolishModeBtn) {
-    demolishModeBtn.innerHTML = demolishMode
-      ? `Demolisci: <strong>ON</strong> <span class="key-hint">[X]</span>`
-      : `Demolisci: <strong>OFF</strong> <span class="key-hint">[X]</span>`;
     demolishModeBtn.classList.toggle("demolish-active", demolishMode);
   }
 }
